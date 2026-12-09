@@ -21,14 +21,11 @@ export default async function HomePage() {
         <Link href="/" className="text-xl font-bold text-purple-400">
           VelvetChapters
         </Link>
-        <Link href="/admin" className="text-sm text-zinc-400 hover:text-white">
-          Admin
-        </Link>
       </header>
 
       <section className="max-w-5xl mx-auto px-6 py-8">
-        <div className="rounded-2xl bg-gradient-to-r from-rose-950 via-purple-950 to-zinc-900 p-8 border border-purple-800/30 mb-10">
-          <h1 className="text-3xl md:text-4xl font-bold mb-3">
+        <div className="rounded-2xl bg-gradient-to-r from-purple-950/60 via-zinc-900 to-indigo-950/60 border border-purple-800/30 p-8 mb-10">
+          <h1 className="text-3xl md:text-4xl font-bold mb-2">
             Trending Korean-Style Web Novels
           </h1>
           <p className="text-zinc-300 text-sm md:text-base">
@@ -37,37 +34,33 @@ export default async function HomePage() {
         </div>
 
         {!novels || novels.length === 0 ? (
-          <p className="text-center text-zinc-400 py-12">
-            No novels published yet. Go to{" "}
-            <Link href="/admin" className="text-purple-400 underline">
-              /admin
-            </Link>{" "}
-            to add your first story!
-          </p>
+          <div className="text-center py-16 text-zinc-400">
+            <p>New stories coming soon. Stay tuned!</p>
+          </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
             {novels.map((novel) => (
               <Link
                 key={novel.id}
                 href={`/novel/${novel.slug}`}
-                className="bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden hover:border-purple-500/50 transition flex flex-col"
+                className="group bg-zinc-900 border border-zinc-800 rounded-2xl overflow-hidden hover:border-purple-500/50 transition"
               >
                 {novel.cover_url ? (
                   <img
                     src={novel.cover_url}
                     alt={novel.title}
-                    className="w-full h-64 object-cover"
+                    className="w-full h-64 object-cover group-hover:scale-105 transition duration-300"
                   />
                 ) : (
                   <div className="w-full h-64 bg-gradient-to-br from-purple-900/40 to-zinc-800 flex items-center justify-center text-zinc-500 text-sm">
                     No Cover
                   </div>
                 )}
-                <div className="p-5 flex-1 flex flex-col">
-                  <h2 className="text-lg font-bold mb-2 line-clamp-1">
+                <div className="p-4">
+                  <h2 className="text-lg font-bold group-hover:text-purple-400 transition">
                     {novel.title}
                   </h2>
-                  <p className="text-zinc-400 text-sm line-clamp-3">
+                  <p className="text-zinc-400 text-sm line-clamp-2 mt-1">
                     {novel.synopsis}
                   </p>
                 </div>

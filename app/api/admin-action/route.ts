@@ -40,6 +40,19 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: true });
     }
 
+    if (action === "update_novel") {
+      const { error } = await supabaseAdmin
+        .from("novels")
+        .update({
+          title: data.title,
+          slug: data.slug,
+          synopsis: data.synopsis,
+        })
+        .eq("id", data.novel_id);
+      if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+      return NextResponse.json({ success: true });
+    }
+
     if (action === "publish_chapter") {
       const { error } = await supabaseAdmin.from("chapters").insert([data]);
       if (error) return NextResponse.json({ error: error.message }, { status: 500 });

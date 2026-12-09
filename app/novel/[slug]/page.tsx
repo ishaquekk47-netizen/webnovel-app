@@ -1,8 +1,9 @@
-import Link from "next/link";
-import { supabase } from "@/lib/supabase";
-import { notFound } from "next/navigation";
-
+export const dynamic = "force-dynamic";
 export const revalidate = 0;
+
+import Link from "next/link";
+import { createClient } from "@supabase/supabase-js";
+import { notFound } from "next/navigation";
 
 export default async function NovelPage({
   params,
@@ -10,6 +11,11 @@ export default async function NovelPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
+
+  const supabase = createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!
+  );
 
   const { data: novel } = await supabase
     .from("novels")
@@ -56,7 +62,7 @@ export default async function NovelPage({
           {chapters?.map((chapter) => (
             <Link
               key={chapter.id}
-              href={`/novel/${novel.slug}/${chapter.chapter_number}`}
+              href={`/novel/${novel.slug}/chapter/${chapter.chapter_number}`}
               className="flex justify-between items-center p-4 rounded-xl bg-zinc-900 border border-zinc-800 hover:border-purple-500/50 transition"
             >
               <div>

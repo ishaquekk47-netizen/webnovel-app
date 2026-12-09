@@ -24,6 +24,13 @@ export default function AdminPage() {
   const [newCoverFile, setNewCoverFile] = useState<File | null>(null);
   const [updatingCover, setUpdatingCover] = useState(false);
 
+  // Edit Novel States
+  const [editNovelId, setEditNovelId] = useState("");
+  const [editNovelTitle, setEditNovelTitle] = useState("");
+  const [editNovelSlug, setEditNovelSlug] = useState("");
+  const [editNovelSynopsis, setEditNovelSynopsis] = useState("");
+  const [updatingNovel, setUpdatingNovel] = useState(false);
+
   // Edit Chapter States
   const [editChapterNovelId, setEditChapterNovelId] = useState("");
   const [editChaptersList, setEditChaptersList] = useState<any[]>([]);
@@ -51,6 +58,20 @@ export default function AdminPage() {
     } else {
       alert("Wrong password!");
     }
+  };
+
+  const populateEditNovelFields = (novel: any) => {
+    if (!novel) {
+      setEditNovelId("");
+      setEditNovelTitle("");
+      setEditNovelSlug("");
+      setEditNovelSynopsis("");
+      return;
+    }
+    setEditNovelId(novel.id);
+    setEditNovelTitle(novel.title);
+    setEditNovelSlug(novel.slug);
+    setEditNovelSynopsis(novel.synopsis);
   };
 
   const populateEditFields = (chapter: any) => {
@@ -141,10 +162,15 @@ export default function AdminPage() {
       if (result.novels) {
         setNovels(result.novels);
         if (result.novels.length > 0) {
-          const firstId = result.novels[0].id;
+          const firstNovel = result.novels[0];
+          const firstId = firstNovel.id;
           setSelectedNovelId(firstId);
           setUpdateCoverNovelId(firstId);
           setDeleteNovelId(firstId);
+
+          const targetEditNovel =
+            result.novels.find((n: any) => n.id === editNovelId) || firstNovel;
+          populateEditNovelFields(targetEditNovel);
 
           const targetEditId = editChapterNovelId || firstId;
           setEditChapterNovelId(targetEditId);
@@ -156,6 +182,7 @@ export default function AdminPage() {
         } else {
           setSelectedNovelId("");
           setUpdateCoverNovelId("");
+          populateEditNovelFields(null);
           setEditChapterNovelId("");
           setDeleteChapterNovelId("");
           setDeleteNovelId("");
@@ -307,6 +334,44 @@ export default function AdminPage() {
       alert("Error: " + err.message);
     } finally {
       setUpdatingCover(false);
+    }
+  };
+
+  const handleUpdateNovel = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editNovelId) return alert("Select a novel first!");
+    setUpdatingNovel(true);
+
+    try {
+      const formattedSlug = editNovelSlug
+        .toLowerCase()
+        .trim()
+        .replace(/[^a-z0-9]+/g, "-");
+
+      const res = await fetch("/api/admin-action", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "update_novel",
+          password,
+          data: {
+            novel_id: editNovelId,
+            title: editNovelTitle,
+            slug: formattedSlug,
+            synopsis: editNovelSynopsis,
+          },
+        }),
+      });
+
+      const resData = await res.json();
+      if (!res.ok) throw new Error(resData.error || "Failed to update novel");
+
+      alert("Novel details updated successfully!");
+      fetchNovels(password);
+    } catch (err: any) {
+      alert("Error: " + err.message);
+    } finally {
+      setUpdatingNovel(false);
     }
   };
 
@@ -591,12 +656,73 @@ export default function AdminPage() {
         </button>
       </form>
 
-      {/* 4. Edit Chapter Form */}
+      {/* 4. Edit Novel Details Form */}
+      <form
+        onSubmit={handleUpdateNovel}
+        className="bg-zinc-900 p-6 rounded-xl border border-cyan-900/40 space-y-4"
+      >
+        <h2 className="text-lg font-semibold text-cyan-400">
+          4. Edit Novel Details
+        </h2>
+        <select
+          value={editNovelId}
+          onChange={(e) => {
+            const selected = novels.find((n) => n.id === e.target.value);
+            populateEditNovelFields(selected || null);
+          }}
+          className="w-full p-3 rounded-lg bg-zinc-800 border border-zinc-700"
+        >
+          {novels.map((n) => (
+            <option key={n.id} value={n.id}>
+              {n.title}
+            </option>
+          ))}
+        </select>
+
+        {editNovelId && (
+          <>
+            <input
+              type="text"
+              placeholder="Novel Title"
+              value={editNovelTitle}
+              onChange={(e) => setEditNovelTitle(e.target.value)}
+              className="w-full p-3 rounded-lg bg-zinc-800 border border-zinc-700"
+              required
+            />
+            <input
+              type="text"
+              placeholder="URL Slug"
+              value={editNovelSlug}
+              onChange={(e) => setEditNovelSlug(e.target.value)}
+              className="w-full p-3 rounded-lg bg-zinc-800 border border-zinc-700"
+              required
+            />
+            <textarea
+              placeholder="Edit Synopsis / Description..."
+              value={editNovelSynopsis}
+              onChange={(e) => setEditNovelSynopsis(e.target.value)}
+              rows={4}
+              className="w-full p-3 rounded-lg bg-zinc-800 border border-zinc-700"
+              required
+            />
+          </>
+        )}
+
+        <button
+          type="submit"
+          disabled={updatingNovel || !editNovelId}
+          className="w-full py-3 rounded-lg bg-cyan-600 hover:bg-cyan-500 font-semibold disabled:opacity-50"
+        >
+          {updatingNovel ? "Saving Novel Changes..." : "Save Novel Changes"}
+        </button>
+      </form>
+
+      {/* 5. Edit Chapter Form */}
       <form
         onSubmit={handleUpdateChapter}
         className="bg-zinc-900 p-6 rounded-xl border border-indigo-900/40 space-y-4"
       >
-        <h2 className="text-lg font-semibold text-indigo-400">4. Edit Chapter</h2>
+        <h2 className="text-lg font-semibold text-indigo-400">5. Edit Chapter</h2>
         <select
           value={editChapterNovelId}
           onChange={(e) => {
@@ -681,12 +807,12 @@ export default function AdminPage() {
         </button>
       </form>
 
-      {/* 5. Delete Chapter Form */}
+      {/* 6. Delete Chapter Form */}
       <form
         onSubmit={handleDeleteChapter}
         className="bg-zinc-900 p-6 rounded-xl border border-amber-900/40 space-y-4"
       >
-        <h2 className="text-lg font-semibold text-amber-400">5. Delete Chapter</h2>
+        <h2 className="text-lg font-semibold text-amber-400">6. Delete Chapter</h2>
         <select
           value={deleteChapterNovelId}
           onChange={(e) => {
@@ -727,12 +853,12 @@ export default function AdminPage() {
         </button>
       </form>
 
-      {/* 6. Delete Novel Form */}
+      {/* 7. Delete Novel Form */}
       <form
         onSubmit={handleDeleteNovel}
         className="bg-zinc-900 p-6 rounded-xl border border-red-900/40 space-y-4"
       >
-        <h2 className="text-lg font-semibold text-red-400">6. Delete Novel</h2>
+        <h2 className="text-lg font-semibold text-red-400">7. Delete Novel</h2>
         <select
           value={deleteNovelId}
           onChange={(e) => setDeleteNovelId(e.target.value)}

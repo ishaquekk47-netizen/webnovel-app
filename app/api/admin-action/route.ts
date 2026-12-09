@@ -31,4 +31,4 @@ export async function POST(request: Request) {
   } catch (err: any) {
     return NextResponse.json({ error: err.message || "Request failed" }, { status: 500 });
   }
-} ഈ കോഡല്ലേ നൽകേണ്ടത് പുതിയ ഉണ്ടാക്കുന്ന പേജിൽ അഡ്മിൻ ആക്ച്വലിൽ?
+}

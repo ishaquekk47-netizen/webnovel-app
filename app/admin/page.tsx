@@ -24,6 +24,9 @@ export default function AdminPage() {
   const [newCoverFile, setNewCoverFile] = useState<File | null>(null);
   const [updatingCover, setUpdatingCover] = useState(false);
 
+  const [deleteNovelId, setDeleteNovelId] = useState("");
+  const [deletingNovel, setDeletingNovel] = useState(false);
+
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
     if (password === process.env.NEXT_PUBLIC_ADMIN_PASSWORD) {
@@ -48,8 +51,13 @@ export default function AdminPage() {
       if (result.novels) {
         setNovels(result.novels);
         if (result.novels.length > 0) {
-          if (!selectedNovelId) setSelectedNovelId(result.novels[0].id);
-          if (!updateCoverNovelId) setUpdateCoverNovelId(result.novels[0].id);
+          setSelectedNovelId(result.novels[0].id);
+          setUpdateCoverNovelId(result.novels[0].id);
+          setDeleteNovelId(result.novels[0].id);
+        } else {
+          setSelectedNovelId("");
+          setUpdateCoverNovelId("");
+          setDeleteNovelId("");
         }
       }
     } catch (err) {
@@ -188,6 +196,35 @@ export default function AdminPage() {
       alert("Error: " + err.message);
     } finally {
       setUpdatingCover(false);
+    }
+  };
+
+  const handleDeleteNovel = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!deleteNovelId) return alert("Select a novel first!");
+    if (!confirm("Are you sure you want to delete this novel and all its chapters?")) return;
+    setDeletingNovel(true);
+
+    try {
+      const res = await fetch("/api/admin-action", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "delete_novel",
+          password,
+          data: { novel_id: deleteNovelId },
+        }),
+      });
+
+      const resData = await res.json();
+      if (!res.ok) throw new Error(resData.error || "Failed to delete novel");
+
+      alert("Novel deleted successfully!");
+      fetchNovels(password);
+    } catch (err: any) {
+      alert("Error: " + err.message);
+    } finally {
+      setDeletingNovel(false);
     }
   };
 
@@ -371,6 +408,32 @@ export default function AdminPage() {
           className="w-full py-3 rounded-lg bg-blue-600 hover:bg-blue-500 font-semibold disabled:opacity-50"
         >
           {updatingCover ? "Updating Cover..." : "Update Cover"}
+        </button>
+      </form>
+
+      {/* 4. Delete Novel Form */}
+      <form
+        onSubmit={handleDeleteNovel}
+        className="bg-zinc-900 p-6 rounded-xl border border-red-900/40 space-y-4"
+      >
+        <h2 className="text-lg font-semibold text-red-400">4. Delete Novel</h2>
+        <select
+          value={deleteNovelId}
+          onChange={(e) => setDeleteNovelId(e.target.value)}
+          className="w-full p-3 rounded-lg bg-zinc-800 border border-zinc-700"
+        >
+          {novels.map((n) => (
+            <option key={n.id} value={n.id}>
+              {n.title}
+            </option>
+          ))}
+        </select>
+        <button
+          type="submit"
+          disabled={deletingNovel}
+          className="w-full py-3 rounded-lg bg-red-600 hover:bg-red-500 font-semibold disabled:opacity-50"
+        >
+          {deletingNovel ? "Deleting..." : "Delete Selected Novel"}
         </button>
       </form>
     </div>

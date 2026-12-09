@@ -50,6 +50,13 @@ export default function AdminPage() {
   const [deleteNovelId, setDeleteNovelId] = useState("");
   const [deletingNovel, setDeletingNovel] = useState(false);
 
+  const generateSlug = (text: string) =>
+    text
+      .toLowerCase()
+      .trim()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "");
+
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
     if (password === process.env.NEXT_PUBLIC_ADMIN_PASSWORD) {
@@ -227,10 +234,7 @@ export default function AdminPage() {
         coverUrl = uploadData.url;
       }
 
-      const formattedSlug = slug
-        .toLowerCase()
-        .trim()
-        .replace(/[^a-z0-9]+/g, "-");
+      const formattedSlug = generateSlug(slug || title);
 
       const res = await fetch("/api/admin-action", {
         method: "POST",
@@ -343,10 +347,7 @@ export default function AdminPage() {
     setUpdatingNovel(true);
 
     try {
-      const formattedSlug = editNovelSlug
-        .toLowerCase()
-        .trim()
-        .replace(/[^a-z0-9]+/g, "-");
+      const formattedSlug = generateSlug(editNovelSlug || editNovelTitle);
 
       const res = await fetch("/api/admin-action", {
         method: "POST",
@@ -516,7 +517,7 @@ export default function AdminPage() {
           value={title}
           onChange={(e) => {
             setTitle(e.target.value);
-            setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9]+/g, "-"));
+            setSlug(generateSlug(e.target.value));
           }}
           className="w-full p-3 rounded-lg bg-zinc-800 border border-zinc-700"
           required
@@ -685,7 +686,10 @@ export default function AdminPage() {
               type="text"
               placeholder="Novel Title"
               value={editNovelTitle}
-              onChange={(e) => setEditNovelTitle(e.target.value)}
+              onChange={(e) => {
+                setEditNovelTitle(e.target.value);
+                setEditNovelSlug(generateSlug(e.target.value));
+              }}
               className="w-full p-3 rounded-lg bg-zinc-800 border border-zinc-700"
               required
             />

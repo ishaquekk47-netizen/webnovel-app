@@ -6,14 +6,50 @@ export async function POST(request: Request) {
     const body = await request.json();
     const { action, password, data } = body;
 
-    if (!password || password !== process.env.NEXT_PUBLIC_ADMIN_PASSWORD) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
     const supabaseAdmin = createClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
       process.env.SUPABASE_SERVICE_ROLE_KEY!
     );
+
+    // Public action: Verify reader's bundle unlock code & return chapter content
+    if (action === "unlock_chapter") {
+      const { novel_id, chapter_number, code } = data || {};
+      if (!novel_id || !chapter_number || !code) {
+        return NextResponse.json({ error: "Missing details" }, { status: 400 });
+      }
+
+      const { data: novel } = await supabaseAdmin
+        .from("novels")
+        .select("unlock_code")
+        .eq("id", novel_id)
+        .single();
+
+      if (
+        !novel ||
+        !novel.unlock_code ||
+        novel.unlock_code.trim().toLowerCase() !== String(code).trim().toLowerCase()
+      ) {
+        return NextResponse.json({ error: "Invalid unlock code" }, { status: 403 });
+      }
+
+      const { data: chapter } = await supabaseAdmin
+        .from("chapters")
+        .select("content")
+        .eq("novel_id", novel_id)
+        .eq("chapter_number", Number(chapter_number))
+        .single();
+
+      if (!chapter) {
+        return NextResponse.json({ error: "Chapter not found" }, { status: 404 });
+      }
+
+      return NextResponse.json({ content: chapter.content });
+    }
+
+    // Admin actions below require admin password
+    if (!password || password !== process.env.NEXT_PUBLIC_ADMIN_PASSWORD) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
 
     if (action === "get_novels") {
       const { data: novels, error } = await supabaseAdmin
@@ -47,6 +83,8 @@ export async function POST(request: Request) {
           title: data.title,
           slug: data.slug,
           synopsis: data.synopsis,
+          bundle_price: data.bundle_price || null,
+          unlock_code: data.unlock_code || null,
         })
         .eq("id", data.novel_id);
       if (error) return NextResponse.json({ error: error.message }, { status: 500 });

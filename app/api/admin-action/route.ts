@@ -15,6 +15,12 @@ export async function POST(request: Request) {
       process.env.SUPABASE_SERVICE_ROLE_KEY!
     );
 
+    if (action === "get_novels") {
+      const { data: novels, error } = await supabaseAdmin.from("novels").select("*");
+      if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+      return NextResponse.json({ novels: novels || [] });
+    }
+
     if (action === "create_novel") {
       const { error } = await supabaseAdmin.from("novels").insert([data]);
       if (error) return NextResponse.json({ error: error.message }, { status: 500 });

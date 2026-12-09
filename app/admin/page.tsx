@@ -24,6 +24,17 @@ export default function AdminPage() {
   const [newCoverFile, setNewCoverFile] = useState<File | null>(null);
   const [updatingCover, setUpdatingCover] = useState(false);
 
+  // Edit Chapter States
+  const [editChapterNovelId, setEditChapterNovelId] = useState("");
+  const [editChaptersList, setEditChaptersList] = useState<any[]>([]);
+  const [selectedEditChapterId, setSelectedEditChapterId] = useState("");
+  const [editChapterNumber, setEditChapterNumber] = useState(1);
+  const [editChapterTitle, setEditChapterTitle] = useState("");
+  const [editChapterContent, setEditChapterContent] = useState("");
+  const [editIsFree, setEditIsFree] = useState(true);
+  const [updatingChapter, setUpdatingChapter] = useState(false);
+
+  // Delete Chapter States
   const [deleteChapterNovelId, setDeleteChapterNovelId] = useState("");
   const [chaptersList, setChaptersList] = useState<any[]>([]);
   const [selectedDeleteChapterId, setSelectedDeleteChapterId] = useState("");
@@ -39,6 +50,51 @@ export default function AdminPage() {
       fetchNovels(password);
     } else {
       alert("Wrong password!");
+    }
+  };
+
+  const populateEditFields = (chapter: any) => {
+    if (!chapter) {
+      setSelectedEditChapterId("");
+      setEditChapterNumber(1);
+      setEditChapterTitle("");
+      setEditChapterContent("");
+      setEditIsFree(true);
+      return;
+    }
+    setSelectedEditChapterId(chapter.id);
+    setEditChapterNumber(chapter.chapter_number);
+    setEditChapterTitle(chapter.title);
+    setEditChapterContent(chapter.content);
+    setEditIsFree(chapter.is_free);
+  };
+
+  const fetchEditChapters = async (novelId: string, adminPass = password) => {
+    if (!novelId) {
+      setEditChaptersList([]);
+      populateEditFields(null);
+      return;
+    }
+    try {
+      const res = await fetch("/api/admin-action", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "get_chapters",
+          password: adminPass,
+          data: { novel_id: novelId },
+        }),
+      });
+      const result = await res.json();
+      const fetched = result.chapters || [];
+      setEditChaptersList(fetched);
+      if (fetched.length > 0) {
+        populateEditFields(fetched[0]);
+      } else {
+        populateEditFields(null);
+      }
+    } catch (err) {
+      console.error("Failed to fetch chapters for edit:", err);
     }
   };
 
@@ -89,16 +145,24 @@ export default function AdminPage() {
           setSelectedNovelId(firstId);
           setUpdateCoverNovelId(firstId);
           setDeleteNovelId(firstId);
-          const targetManageId = deleteChapterNovelId || firstId;
-          setDeleteChapterNovelId(targetManageId);
-          fetchChapters(targetManageId, adminPass);
+
+          const targetEditId = editChapterNovelId || firstId;
+          setEditChapterNovelId(targetEditId);
+          fetchEditChapters(targetEditId, adminPass);
+
+          const targetDeleteId = deleteChapterNovelId || firstId;
+          setDeleteChapterNovelId(targetDeleteId);
+          fetchChapters(targetDeleteId, adminPass);
         } else {
           setSelectedNovelId("");
           setUpdateCoverNovelId("");
+          setEditChapterNovelId("");
           setDeleteChapterNovelId("");
           setDeleteNovelId("");
+          setEditChaptersList([]);
           setChaptersList([]);
           setSelectedDeleteChapterId("");
+          populateEditFields(null);
         }
       }
     } catch (err) {
@@ -201,6 +265,9 @@ export default function AdminPage() {
       setChapterNumber((prev) => Number(prev) + 1);
       setChapterTitle("");
       setChapterContent("");
+      if (editChapterNovelId === selectedNovelId) {
+        fetchEditChapters(selectedNovelId, password);
+      }
       if (deleteChapterNovelId === selectedNovelId) {
         fetchChapters(selectedNovelId, password);
       }
@@ -243,6 +310,43 @@ export default function AdminPage() {
     }
   };
 
+  const handleUpdateChapter = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedEditChapterId) return alert("Select a chapter first!");
+    setUpdatingChapter(true);
+
+    try {
+      const res = await fetch("/api/admin-action", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "update_chapter",
+          password,
+          data: {
+            chapter_id: selectedEditChapterId,
+            chapter_number: Number(editChapterNumber),
+            title: editChapterTitle,
+            content: editChapterContent,
+            is_free: editIsFree,
+          },
+        }),
+      });
+
+      const resData = await res.json();
+      if (!res.ok) throw new Error(resData.error || "Failed to update chapter");
+
+      alert("Chapter updated successfully!");
+      fetchEditChapters(editChapterNovelId, password);
+      if (deleteChapterNovelId === editChapterNovelId) {
+        fetchChapters(editChapterNovelId, password);
+      }
+    } catch (err: any) {
+      alert("Error: " + err.message);
+    } finally {
+      setUpdatingChapter(false);
+    }
+  };
+
   const handleDeleteChapter = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedDeleteChapterId) return alert("Select a chapter first!");
@@ -265,6 +369,9 @@ export default function AdminPage() {
 
       alert("Selected chapter deleted!");
       fetchChapters(deleteChapterNovelId, password);
+      if (editChapterNovelId === deleteChapterNovelId) {
+        fetchEditChapters(deleteChapterNovelId, password);
+      }
     } catch (err: any) {
       alert("Error: " + err.message);
     } finally {
@@ -484,12 +591,102 @@ export default function AdminPage() {
         </button>
       </form>
 
-      {/* 4. Delete Chapter Form */}
+      {/* 4. Edit Chapter Form */}
+      <form
+        onSubmit={handleUpdateChapter}
+        className="bg-zinc-900 p-6 rounded-xl border border-indigo-900/40 space-y-4"
+      >
+        <h2 className="text-lg font-semibold text-indigo-400">4. Edit Chapter</h2>
+        <select
+          value={editChapterNovelId}
+          onChange={(e) => {
+            setEditChapterNovelId(e.target.value);
+            fetchEditChapters(e.target.value, password);
+          }}
+          className="w-full p-3 rounded-lg bg-zinc-800 border border-zinc-700"
+        >
+          {novels.map((n) => (
+            <option key={n.id} value={n.id}>
+              {n.title}
+            </option>
+          ))}
+        </select>
+
+        <select
+          value={selectedEditChapterId}
+          onChange={(e) => {
+            const chId = e.target.value;
+            const found = editChaptersList.find((c) => c.id === chId);
+            populateEditFields(found || null);
+          }}
+          className="w-full p-3 rounded-lg bg-zinc-800 border border-zinc-700"
+        >
+          {editChaptersList.length === 0 ? (
+            <option value="">No chapters available</option>
+          ) : (
+            editChaptersList.map((ch) => (
+              <option key={ch.id} value={ch.id}>
+                Chapter {ch.chapter_number}: {ch.title}
+              </option>
+            ))
+          )}
+        </select>
+
+        {selectedEditChapterId && (
+          <>
+            <div className="flex gap-4">
+              <input
+                type="number"
+                placeholder="Chapter #"
+                value={editChapterNumber}
+                onChange={(e) => setEditChapterNumber(Number(e.target.value))}
+                className="w-1/3 p-3 rounded-lg bg-zinc-800 border border-zinc-700"
+                required
+              />
+              <input
+                type="text"
+                placeholder="Chapter Title"
+                value={editChapterTitle}
+                onChange={(e) => setEditChapterTitle(e.target.value)}
+                className="w-2/3 p-3 rounded-lg bg-zinc-800 border border-zinc-700"
+                required
+              />
+            </div>
+            <textarea
+              placeholder="Edit chapter content..."
+              value={editChapterContent}
+              onChange={(e) => setEditChapterContent(e.target.value)}
+              rows={8}
+              className="w-full p-3 rounded-lg bg-zinc-800 border border-zinc-700"
+              required
+            />
+            <label className="flex items-center gap-2 text-sm text-zinc-300">
+              <input
+                type="checkbox"
+                checked={editIsFree}
+                onChange={(e) => setEditIsFree(e.target.checked)}
+                className="w-4 h-4 accent-indigo-600"
+              />
+              Free Chapter (Uncheck for Paid / Locked)
+            </label>
+          </>
+        )}
+
+        <button
+          type="submit"
+          disabled={updatingChapter || !selectedEditChapterId}
+          className="w-full py-3 rounded-lg bg-indigo-600 hover:bg-indigo-500 font-semibold disabled:opacity-50"
+        >
+          {updatingChapter ? "Saving Changes..." : "Save Edited Chapter"}
+        </button>
+      </form>
+
+      {/* 5. Delete Chapter Form */}
       <form
         onSubmit={handleDeleteChapter}
         className="bg-zinc-900 p-6 rounded-xl border border-amber-900/40 space-y-4"
       >
-        <h2 className="text-lg font-semibold text-amber-400">4. Delete Chapter</h2>
+        <h2 className="text-lg font-semibold text-amber-400">5. Delete Chapter</h2>
         <select
           value={deleteChapterNovelId}
           onChange={(e) => {
@@ -530,12 +727,12 @@ export default function AdminPage() {
         </button>
       </form>
 
-      {/* 5. Delete Novel Form */}
+      {/* 6. Delete Novel Form */}
       <form
         onSubmit={handleDeleteNovel}
         className="bg-zinc-900 p-6 rounded-xl border border-red-900/40 space-y-4"
       >
-        <h2 className="text-lg font-semibold text-red-400">5. Delete Novel</h2>
+        <h2 className="text-lg font-semibold text-red-400">6. Delete Novel</h2>
         <select
           value={deleteNovelId}
           onChange={(e) => setDeleteNovelId(e.target.value)}

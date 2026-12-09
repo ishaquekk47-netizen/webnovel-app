@@ -46,6 +46,20 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: true });
     }
 
+    if (action === "update_chapter") {
+      const { error } = await supabaseAdmin
+        .from("chapters")
+        .update({
+          chapter_number: data.chapter_number,
+          title: data.title,
+          content: data.content,
+          is_free: data.is_free,
+        })
+        .eq("id", data.chapter_id);
+      if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+      return NextResponse.json({ success: true });
+    }
+
     if (action === "delete_chapter") {
       const { error } = await supabaseAdmin
         .from("chapters")

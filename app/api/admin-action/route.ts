@@ -33,6 +33,13 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: true });
     }
 
+    if (action === "delete_novel") {
+      await supabaseAdmin.from("chapters").delete().eq("novel_id", data.novel_id);
+      const { error } = await supabaseAdmin.from("novels").delete().eq("id", data.novel_id);
+      if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+      return NextResponse.json({ success: true });
+    }
+
     return NextResponse.json({ error: "Invalid action" }, { status: 400 });
   } catch (err: any) {
     return NextResponse.json({ error: err.message || "Request failed" }, { status: 500 });

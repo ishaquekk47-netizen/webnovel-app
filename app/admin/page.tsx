@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { supabase } from "@/lib/supabase";
 
 export default function AdminPage() {
   const [password, setPassword] = useState("");
@@ -29,29 +28,38 @@ export default function AdminPage() {
     e.preventDefault();
     if (password === process.env.NEXT_PUBLIC_ADMIN_PASSWORD) {
       setIsAuthenticated(true);
-      fetchNovels();
+      fetchNovels(password);
     } else {
       alert("Wrong password!");
     }
   };
 
-  const fetchNovels = async () => {
-    const { data } = await supabase
-      .from("novels")
-      .select("*")
-      .order("created_at", { ascending: false });
-    if (data) {
-      setNovels(data);
-      if (data.length > 0) {
-        if (!selectedNovelId) setSelectedNovelId(data[0].id);
-        if (!updateCoverNovelId) setUpdateCoverNovelId(data[0].id);
+  const fetchNovels = async (adminPass = password) => {
+    try {
+      const res = await fetch("/api/admin-action", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "get_novels",
+          password: adminPass,
+        }),
+      });
+      const result = await res.json();
+      if (result.novels) {
+        setNovels(result.novels);
+        if (result.novels.length > 0) {
+          if (!selectedNovelId) setSelectedNovelId(result.novels[0].id);
+          if (!updateCoverNovelId) setUpdateCoverNovelId(result.novels[0].id);
+        }
       }
+    } catch (err) {
+      console.error("Failed to fetch novels:", err);
     }
   };
 
   useEffect(() => {
-    if (isAuthenticated) {
-      fetchNovels();
+    if (isAuthenticated && password) {
+      fetchNovels(password);
     }
   }, [isAuthenticated]);
 
@@ -107,7 +115,7 @@ export default function AdminPage() {
       setSlug("");
       setSynopsis("");
       setCoverFile(null);
-      fetchNovels();
+      fetchNovels(password);
     } catch (err: any) {
       alert("Error: " + err.message);
     } finally {
@@ -175,7 +183,7 @@ export default function AdminPage() {
 
       alert("Cover updated successfully!");
       setNewCoverFile(null);
-      fetchNovels();
+      fetchNovels(password);
     } catch (err: any) {
       alert("Error: " + err.message);
     } finally {

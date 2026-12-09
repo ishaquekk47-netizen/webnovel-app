@@ -24,6 +24,11 @@ export default function AdminPage() {
   const [newCoverFile, setNewCoverFile] = useState<File | null>(null);
   const [updatingCover, setUpdatingCover] = useState(false);
 
+  const [deleteChapterNovelId, setDeleteChapterNovelId] = useState("");
+  const [chaptersList, setChaptersList] = useState<any[]>([]);
+  const [selectedDeleteChapterId, setSelectedDeleteChapterId] = useState("");
+  const [deletingChapter, setDeletingChapter] = useState(false);
+
   const [deleteNovelId, setDeleteNovelId] = useState("");
   const [deletingNovel, setDeletingNovel] = useState(false);
 
@@ -34,6 +39,35 @@ export default function AdminPage() {
       fetchNovels(password);
     } else {
       alert("Wrong password!");
+    }
+  };
+
+  const fetchChapters = async (novelId: string, adminPass = password) => {
+    if (!novelId) {
+      setChaptersList([]);
+      setSelectedDeleteChapterId("");
+      return;
+    }
+    try {
+      const res = await fetch("/api/admin-action", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "get_chapters",
+          password: adminPass,
+          data: { novel_id: novelId },
+        }),
+      });
+      const result = await res.json();
+      const fetchedChapters = result.chapters || [];
+      setChaptersList(fetchedChapters);
+      if (fetchedChapters.length > 0) {
+        setSelectedDeleteChapterId(fetchedChapters[0].id);
+      } else {
+        setSelectedDeleteChapterId("");
+      }
+    } catch (err) {
+      console.error("Failed to fetch chapters:", err);
     }
   };
 
@@ -51,13 +85,20 @@ export default function AdminPage() {
       if (result.novels) {
         setNovels(result.novels);
         if (result.novels.length > 0) {
-          setSelectedNovelId(result.novels[0].id);
-          setUpdateCoverNovelId(result.novels[0].id);
-          setDeleteNovelId(result.novels[0].id);
+          const firstId = result.novels[0].id;
+          setSelectedNovelId(firstId);
+          setUpdateCoverNovelId(firstId);
+          setDeleteNovelId(firstId);
+          const targetManageId = deleteChapterNovelId || firstId;
+          setDeleteChapterNovelId(targetManageId);
+          fetchChapters(targetManageId, adminPass);
         } else {
           setSelectedNovelId("");
           setUpdateCoverNovelId("");
+          setDeleteChapterNovelId("");
           setDeleteNovelId("");
+          setChaptersList([]);
+          setSelectedDeleteChapterId("");
         }
       }
     } catch (err) {
@@ -160,6 +201,9 @@ export default function AdminPage() {
       setChapterNumber((prev) => Number(prev) + 1);
       setChapterTitle("");
       setChapterContent("");
+      if (deleteChapterNovelId === selectedNovelId) {
+        fetchChapters(selectedNovelId, password);
+      }
     } catch (err: any) {
       alert("Error: " + err.message);
     } finally {
@@ -196,6 +240,35 @@ export default function AdminPage() {
       alert("Error: " + err.message);
     } finally {
       setUpdatingCover(false);
+    }
+  };
+
+  const handleDeleteChapter = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedDeleteChapterId) return alert("Select a chapter first!");
+    if (!confirm("Are you sure you want to delete this selected chapter?")) return;
+    setDeletingChapter(true);
+
+    try {
+      const res = await fetch("/api/admin-action", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "delete_chapter",
+          password,
+          data: { chapter_id: selectedDeleteChapterId },
+        }),
+      });
+
+      const resData = await res.json();
+      if (!res.ok) throw new Error(resData.error || "Failed to delete chapter");
+
+      alert("Selected chapter deleted!");
+      fetchChapters(deleteChapterNovelId, password);
+    } catch (err: any) {
+      alert("Error: " + err.message);
+    } finally {
+      setDeletingChapter(false);
     }
   };
 
@@ -411,12 +484,58 @@ export default function AdminPage() {
         </button>
       </form>
 
-      {/* 4. Delete Novel Form */}
+      {/* 4. Delete Chapter Form */}
+      <form
+        onSubmit={handleDeleteChapter}
+        className="bg-zinc-900 p-6 rounded-xl border border-amber-900/40 space-y-4"
+      >
+        <h2 className="text-lg font-semibold text-amber-400">4. Delete Chapter</h2>
+        <select
+          value={deleteChapterNovelId}
+          onChange={(e) => {
+            setDeleteChapterNovelId(e.target.value);
+            fetchChapters(e.target.value, password);
+          }}
+          className="w-full p-3 rounded-lg bg-zinc-800 border border-zinc-700"
+        >
+          {novels.map((n) => (
+            <option key={n.id} value={n.id}>
+              {n.title}
+            </option>
+          ))}
+        </select>
+
+        <select
+          value={selectedDeleteChapterId}
+          onChange={(e) => setSelectedDeleteChapterId(e.target.value)}
+          className="w-full p-3 rounded-lg bg-zinc-800 border border-zinc-700"
+        >
+          {chaptersList.length === 0 ? (
+            <option value="">No chapters available</option>
+          ) : (
+            chaptersList.map((ch) => (
+              <option key={ch.id} value={ch.id}>
+                Chapter {ch.chapter_number}: {ch.title}
+              </option>
+            ))
+          )}
+        </select>
+
+        <button
+          type="submit"
+          disabled={deletingChapter || !selectedDeleteChapterId}
+          className="w-full py-3 rounded-lg bg-amber-600 hover:bg-amber-500 font-semibold disabled:opacity-50"
+        >
+          {deletingChapter ? "Deleting..." : "Delete Selected Chapter"}
+        </button>
+      </form>
+
+      {/* 5. Delete Novel Form */}
       <form
         onSubmit={handleDeleteNovel}
         className="bg-zinc-900 p-6 rounded-xl border border-red-900/40 space-y-4"
       >
-        <h2 className="text-lg font-semibold text-red-400">4. Delete Novel</h2>
+        <h2 className="text-lg font-semibold text-red-400">5. Delete Novel</h2>
         <select
           value={deleteNovelId}
           onChange={(e) => setDeleteNovelId(e.target.value)}

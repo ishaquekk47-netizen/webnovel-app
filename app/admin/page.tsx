@@ -10,6 +10,8 @@ export default function AdminPage() {
   const [title, setTitle] = useState("");
   const [slug, setSlug] = useState("");
   const [synopsis, setSynopsis] = useState("");
+  const [bundlePrice, setBundlePrice] = useState("");
+  const [unlockCode, setUnlockCode] = useState("");
   const [coverFile, setCoverFile] = useState<File | null>(null);
   const [creatingNovel, setCreatingNovel] = useState(false);
 
@@ -29,6 +31,8 @@ export default function AdminPage() {
   const [editNovelTitle, setEditNovelTitle] = useState("");
   const [editNovelSlug, setEditNovelSlug] = useState("");
   const [editNovelSynopsis, setEditNovelSynopsis] = useState("");
+  const [editBundlePrice, setEditBundlePrice] = useState("");
+  const [editUnlockCode, setEditUnlockCode] = useState("");
   const [updatingNovel, setUpdatingNovel] = useState(false);
 
   // Edit Chapter States
@@ -73,12 +77,16 @@ export default function AdminPage() {
       setEditNovelTitle("");
       setEditNovelSlug("");
       setEditNovelSynopsis("");
+      setEditBundlePrice("");
+      setEditUnlockCode("");
       return;
     }
     setEditNovelId(novel.id);
     setEditNovelTitle(novel.title);
     setEditNovelSlug(novel.slug);
     setEditNovelSynopsis(novel.synopsis);
+    setEditBundlePrice(novel.bundle_price || "");
+    setEditUnlockCode(novel.unlock_code || "");
   };
 
   const populateEditFields = (chapter: any) => {
@@ -246,6 +254,8 @@ export default function AdminPage() {
             title,
             slug: formattedSlug,
             synopsis,
+            bundle_price: bundlePrice || null,
+            unlock_code: unlockCode || null,
             cover_url: coverUrl || null,
           },
         }),
@@ -258,6 +268,8 @@ export default function AdminPage() {
       setTitle("");
       setSlug("");
       setSynopsis("");
+      setBundlePrice("");
+      setUnlockCode("");
       setCoverFile(null);
       fetchNovels(password);
     } catch (err: any) {
@@ -293,7 +305,9 @@ export default function AdminPage() {
       if (!res.ok) throw new Error(resData.error || "Failed to publish chapter");
 
       alert("Chapter published!");
-      setChapterNumber((prev) => Number(prev) + 1);
+      const nextNum = Number(chapterNumber) + 1;
+      setChapterNumber(nextNum);
+      setIsFree(nextNum <= 25);
       setChapterTitle("");
       setChapterContent("");
       if (editChapterNovelId === selectedNovelId) {
@@ -360,6 +374,8 @@ export default function AdminPage() {
             title: editNovelTitle,
             slug: formattedSlug,
             synopsis: editNovelSynopsis,
+            bundle_price: editBundlePrice,
+            unlock_code: editUnlockCode,
           },
         }),
       });
@@ -367,7 +383,7 @@ export default function AdminPage() {
       const resData = await res.json();
       if (!res.ok) throw new Error(resData.error || "Failed to update novel");
 
-      alert("Novel details updated successfully!");
+      alert("Novel details & bundle settings updated!");
       fetchNovels(password);
     } catch (err: any) {
       alert("Error: " + err.message);
@@ -530,6 +546,22 @@ export default function AdminPage() {
           className="w-full p-3 rounded-lg bg-zinc-800 border border-zinc-700"
           required
         />
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <input
+            type="text"
+            placeholder="Bundle Price (e.g. Ch. 26–50 Bundle — $3.99)"
+            value={bundlePrice}
+            onChange={(e) => setBundlePrice(e.target.value)}
+            className="w-full p-3 rounded-lg bg-zinc-800 border border-zinc-700 text-sm"
+          />
+          <input
+            type="text"
+            placeholder="Bundle Unlock Code (e.g. VELVET26)"
+            value={unlockCode}
+            onChange={(e) => setUnlockCode(e.target.value)}
+            className="w-full p-3 rounded-lg bg-zinc-800 border border-zinc-700 text-sm"
+          />
+        </div>
         <div>
           <label className="block text-sm text-zinc-400 mb-1">
             Cover Image (Optional)
@@ -580,7 +612,11 @@ export default function AdminPage() {
             type="number"
             placeholder="Chapter #"
             value={chapterNumber}
-            onChange={(e) => setChapterNumber(Number(e.target.value))}
+            onChange={(e) => {
+              const num = Number(e.target.value);
+              setChapterNumber(num);
+              setIsFree(num <= 25);
+            }}
             className="w-1/3 p-3 rounded-lg bg-zinc-800 border border-zinc-700"
             required
           />
@@ -657,13 +693,13 @@ export default function AdminPage() {
         </button>
       </form>
 
-      {/* 4. Edit Novel Details Form */}
+      {/* 4. Edit Novel Details & Bundle Pricing Form */}
       <form
         onSubmit={handleUpdateNovel}
         className="bg-zinc-900 p-6 rounded-xl border border-cyan-900/40 space-y-4"
       >
         <h2 className="text-lg font-semibold text-cyan-400">
-          4. Edit Novel Details
+          4. Edit Novel Details & Bundle Price
         </h2>
         <select
           value={editNovelId}
@@ -701,6 +737,22 @@ export default function AdminPage() {
               className="w-full p-3 rounded-lg bg-zinc-800 border border-zinc-700"
               required
             />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <input
+                type="text"
+                placeholder="Bundle Price (e.g. Ch. 26–50 Bundle — $3.99)"
+                value={editBundlePrice}
+                onChange={(e) => setEditBundlePrice(e.target.value)}
+                className="w-full p-3 rounded-lg bg-zinc-800 border border-zinc-700 text-sm"
+              />
+              <input
+                type="text"
+                placeholder="Bundle Unlock Code (e.g. VELVET26)"
+                value={editUnlockCode}
+                onChange={(e) => setEditUnlockCode(e.target.value)}
+                className="w-full p-3 rounded-lg bg-zinc-800 border border-zinc-700 text-sm"
+              />
+            </div>
             <textarea
               placeholder="Edit Synopsis / Description..."
               value={editNovelSynopsis}

@@ -4,6 +4,7 @@ export const revalidate = 0;
 import Link from "next/link";
 import { createClient } from "@supabase/supabase-js";
 import { notFound } from "next/navigation";
+import ChapterUnlockBox from "./ChapterUnlockBox";
 
 export default async function ChapterReaderPage({
   params,
@@ -37,6 +38,9 @@ export default async function ChapterReaderPage({
   const isUnlocked =
     chapter.chapter_number <= 25 && chapter.is_free !== false;
 
+  const supportUrl =
+    process.env.NEXT_PUBLIC_SUPPORT_URL || "https://ko-fi.com";
+
   return (
     <main className="min-h-screen bg-zinc-950 text-white">
       <header className="border-b border-zinc-800 px-6 py-4 flex justify-between items-center max-w-3xl mx-auto">
@@ -61,28 +65,14 @@ export default async function ChapterReaderPage({
             {chapter.content}
           </div>
         ) : (
-          <div className="border border-amber-800/50 bg-gradient-to-b from-zinc-900 to-zinc-950 rounded-2xl p-8 text-center space-y-4 my-8">
-            <div className="w-12 h-12 mx-auto rounded-full bg-amber-950 border border-amber-700/50 flex items-center justify-center text-2xl">
-              🔒
-            </div>
-            <h2 className="text-xl font-bold text-amber-300">
-              Chapter {chapter.chapter_number} is Locked
-            </h2>
-            <p className="text-zinc-400 text-sm max-w-md mx-auto leading-relaxed">
-              The first 25 chapters of{" "}
-              <span className="text-white font-medium">{novel.title}</span> are
-              completely free to read. Full chapter access and supporter unlocks
-              are coming soon!
-            </p>
-            <div className="pt-2">
-              <Link
-                href={`/novel/${novel.slug}`}
-                className="inline-block px-5 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-sm font-semibold transition"
-              >
-                Back to Chapter List
-              </Link>
-            </div>
-          </div>
+          <ChapterUnlockBox
+            novelId={novel.id}
+            novelTitle={novel.title}
+            novelSlug={novel.slug}
+            chapterNumber={chapter.chapter_number}
+            bundlePrice={novel.bundle_price || ""}
+            supportUrl={supportUrl}
+          />
         )}
 
         <div className="flex justify-between pt-8 border-t border-zinc-800">

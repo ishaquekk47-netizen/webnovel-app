@@ -1,11 +1,15 @@
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
-import Link from "next/link";
-import { supabase } from "@/lib/supabase";
 
-export const revalidate = 0;
+import Link from "next/link";
+import { createClient } from "@supabase/supabase-js";
 
 export default async function HomePage() {
+  const supabase = createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!
+  );
+
   const { data: novels } = await supabase
     .from("novels")
     .select("*")

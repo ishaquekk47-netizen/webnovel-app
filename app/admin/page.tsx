@@ -21,6 +21,10 @@ export default function AdminPage() {
   const [isFree, setIsFree] = useState(true);
   const [publishingChapter, setPublishingChapter] = useState(false);
 
+  const [updateCoverNovelId, setUpdateCoverNovelId] = useState("");
+  const [newCoverFile, setNewCoverFile] = useState<File | null>(null);
+  const [updatingCover, setUpdatingCover] = useState(false);
+
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
     if (password === process.env.NEXT_PUBLIC_ADMIN_PASSWORD) {
@@ -38,8 +42,9 @@ export default function AdminPage() {
       .order("created_at", { ascending: false });
     if (data) {
       setNovels(data);
-      if (data.length > 0 && !selectedNovelId) {
-        setSelectedNovelId(data[0].id);
+      if (data.length > 0) {
+        if (!selectedNovelId) setSelectedNovelId(data[0].id);
+        if (!updateCoverNovelId) setUpdateCoverNovelId(data[0].id);
       }
     }
   };
@@ -132,6 +137,38 @@ export default function AdminPage() {
     }
   };
 
+  const handleUpdateCover = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!updateCoverNovelId) return alert("Select a novel first!");
+    if (!newCoverFile) return alert("Please select a new cover image!");
+    setUpdatingCover(true);
+
+    try {
+      const formData = new FormData();
+      formData.append("file", newCoverFile);
+      formData.append("password", password);
+      formData.append("novelId", updateCoverNovelId);
+
+      const uploadRes = await fetch("/api/upload", {
+        method: "POST",
+        body: formData,
+      });
+
+      const uploadData = await uploadRes.json();
+      if (!uploadRes.ok) {
+        throw new Error(uploadData.error || "Failed to update cover");
+      }
+
+      alert("Cover updated successfully!");
+      setNewCoverFile(null);
+      fetchNovels();
+    } catch (err: any) {
+      alert("Error: " + err.message);
+    } finally {
+      setUpdatingCover(false);
+    }
+  };
+
   if (!isAuthenticated) {
     return (
       <div className="min-h-screen bg-zinc-950 text-white flex items-center justify-center p-4">
@@ -163,7 +200,7 @@ export default function AdminPage() {
     <div className="min-h-screen bg-zinc-950 text-white p-4 md:p-8 max-w-3xl mx-auto space-y-10">
       <h1 className="text-2xl font-bold text-purple-400">VelvetChapters Admin</h1>
 
-      {/* Create Novel Form */}
+      {/* 1. Create Novel Form */}
       <form
         onSubmit={handleCreateNovel}
         className="bg-zinc-900 p-6 rounded-xl border border-zinc-800 space-y-4"
@@ -216,7 +253,7 @@ export default function AdminPage() {
         </button>
       </form>
 
-      {/* Add Chapter Form */}
+      {/* 2. Add Chapter Form */}
       <form
         onSubmit={handlePublishChapter}
         className="bg-zinc-900 p-6 rounded-xl border border-zinc-800 space-y-4"
@@ -274,6 +311,44 @@ export default function AdminPage() {
           className="w-full py-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 font-semibold disabled:opacity-50"
         >
           {publishingChapter ? "Publishing..." : "Publish Chapter"}
+        </button>
+      </form>
+
+      {/* 3. Change Novel Cover Form */}
+      <form
+        onSubmit={handleUpdateCover}
+        className="bg-zinc-900 p-6 rounded-xl border border-zinc-800 space-y-4"
+      >
+        <h2 className="text-lg font-semibold">3. Change Novel Cover</h2>
+        <select
+          value={updateCoverNovelId}
+          onChange={(e) => setUpdateCoverNovelId(e.target.value)}
+          className="w-full p-3 rounded-lg bg-zinc-800 border border-zinc-700"
+        >
+          {novels.map((n) => (
+            <option key={n.id} value={n.id}>
+              {n.title}
+            </option>
+          ))}
+        </select>
+        <div>
+          <label className="block text-sm text-zinc-400 mb-1">
+            Select New Cover Image
+          </label>
+          <input
+            type="file"
+            accept="image/*"
+            onChange={(e) => setNewCoverFile(e.target.files?.[0] || null)}
+            className="w-full p-2 rounded-lg bg-zinc-800 border border-zinc-700 text-sm text-zinc-300"
+            required
+          />
+        </div>
+        <button
+          type="submit"
+          disabled={updatingCover}
+          className="w-full py-3 rounded-lg bg-blue-600 hover:bg-blue-500 font-semibold disabled:opacity-50"
+        >
+          {updatingCover ? "Updating Cover..." : "Update Cover"}
         </button>
       </form>
     </div>

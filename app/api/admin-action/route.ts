@@ -16,9 +16,22 @@ export async function POST(request: Request) {
     );
 
     if (action === "get_novels") {
-      const { data: novels, error } = await supabaseAdmin.from("novels").select("*");
+      const { data: novels, error } = await supabaseAdmin
+        .from("novels")
+        .select("*")
+        .order("created_at", { ascending: false });
       if (error) return NextResponse.json({ error: error.message }, { status: 500 });
       return NextResponse.json({ novels: novels || [] });
+    }
+
+    if (action === "get_chapters") {
+      const { data: chapters, error } = await supabaseAdmin
+        .from("chapters")
+        .select("*")
+        .eq("novel_id", data.novel_id)
+        .order("chapter_number", { ascending: true });
+      if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+      return NextResponse.json({ chapters: chapters || [] });
     }
 
     if (action === "create_novel") {
@@ -33,9 +46,21 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: true });
     }
 
+    if (action === "delete_chapter") {
+      const { error } = await supabaseAdmin
+        .from("chapters")
+        .delete()
+        .eq("id", data.chapter_id);
+      if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+      return NextResponse.json({ success: true });
+    }
+
     if (action === "delete_novel") {
       await supabaseAdmin.from("chapters").delete().eq("novel_id", data.novel_id);
-      const { error } = await supabaseAdmin.from("novels").delete().eq("id", data.novel_id);
+      const { error } = await supabaseAdmin
+        .from("novels")
+        .delete()
+        .eq("id", data.novel_id);
       if (error) return NextResponse.json({ error: error.message }, { status: 500 });
       return NextResponse.json({ success: true });
     }

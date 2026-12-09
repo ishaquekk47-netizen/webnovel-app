@@ -84,16 +84,23 @@ export default function AdminPage() {
         .trim()
         .replace(/[^a-z0-9]+/g, "-");
 
-      const { error } = await supabase.from("novels").insert([
-        {
-          title,
-          slug: formattedSlug,
-          synopsis,
-          cover_url: coverUrl || null,
-        },
-      ]);
+      const res = await fetch("/api/admin-action", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "create_novel",
+          password,
+          data: {
+            title,
+            slug: formattedSlug,
+            synopsis,
+            cover_url: coverUrl || null,
+          },
+        }),
+      });
 
-      if (error) throw error;
+      const resData = await res.json();
+      if (!res.ok) throw new Error(resData.error || "Failed to create novel");
 
       alert("Novel created successfully!");
       setTitle("");
@@ -114,17 +121,24 @@ export default function AdminPage() {
     setPublishingChapter(true);
 
     try {
-      const { error } = await supabase.from("chapters").insert([
-        {
-          novel_id: selectedNovelId,
-          chapter_number: Number(chapterNumber),
-          title: chapterTitle,
-          content: chapterContent,
-          is_free: isFree,
-        },
-      ]);
+      const res = await fetch("/api/admin-action", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "publish_chapter",
+          password,
+          data: {
+            novel_id: selectedNovelId,
+            chapter_number: Number(chapterNumber),
+            title: chapterTitle,
+            content: chapterContent,
+            is_free: isFree,
+          },
+        }),
+      });
 
-      if (error) throw error;
+      const resData = await res.json();
+      if (!res.ok) throw new Error(resData.error || "Failed to publish chapter");
 
       alert("Chapter published!");
       setChapterNumber((prev) => Number(prev) + 1);

@@ -1,0 +1,34 @@
+import { NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
+
+export async function POST(request: Request) {
+  try {
+    const body = await request.json();
+    const { action, password, data } = body;
+
+    if (!password || password !== process.env.NEXT_PUBLIC_ADMIN_PASSWORD) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const supabaseAdmin = createClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.SUPABASE_SERVICE_ROLE_KEY!
+    );
+
+    if (action === "create_novel") {
+      const { error } = await supabaseAdmin.from("novels").insert([data]);
+      if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+      return NextResponse.json({ success: true });
+    }
+
+    if (action === "publish_chapter") {
+      const { error } = await supabaseAdmin.from("chapters").insert([data]);
+      if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+      return NextResponse.json({ success: true });
+    }
+
+    return NextResponse.json({ error: "Invalid action" }, { status: 400 });
+  } catch (err: any) {
+    return NextResponse.json({ error: err.message || "Request failed" }, { status: 500 });
+  }
+} ഈ കോഡല്ലേ നൽകേണ്ടത് പുതിയ ഉണ്ടാക്കുന്ന പേജിൽ അഡ്മിൻ ആക്ച്വലിൽ?

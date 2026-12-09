@@ -6,6 +6,7 @@ export async function POST(request: Request) {
     const formData = await request.formData();
     const file = formData.get("file") as File | null;
     const password = formData.get("password") as string | null;
+    const novelId = formData.get("novelId") as string | null;
 
     if (!password || password !== process.env.NEXT_PUBLIC_ADMIN_PASSWORD) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -40,6 +41,18 @@ export async function POST(request: Request) {
     const { data: publicUrlData } = supabaseAdmin.storage
       .from("Covers")
       .getPublicUrl(fileName);
+
+    // നിലവിലുള്ള നോവലിന്റെ കവർ മാറ്റാനാണെങ്കിൽ ഡാറ്റാബേസും അപ്‌ഡേറ്റ് ചെയ്യുന്നു
+    if (novelId) {
+      const { error: dbError } = await supabaseAdmin
+        .from("novels")
+        .update({ cover_url: publicUrlData.publicUrl })
+        .eq("id", novelId);
+
+      if (dbError) {
+        return NextResponse.json({ error: dbError.message }, { status: 500 });
+      }
+    }
 
     return NextResponse.json({ url: publicUrlData.publicUrl });
   } catch (err: any) {

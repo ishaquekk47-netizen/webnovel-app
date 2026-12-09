@@ -3,6 +3,10 @@ import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
 
 export default function AdminPage() {
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [passwordInput, setPasswordInput] = useState("");
+  const [authError, setAuthError] = useState("");
+
   const [novels, setNovels] = useState<any[]>([]);
   const [title, setTitle] = useState("");
   const [genre, setGenre] = useState("CEO Romance");
@@ -16,8 +20,29 @@ export default function AdminPage() {
   const [status, setStatus] = useState("");
 
   useEffect(() => {
-    loadNovels();
+    const savedAuth = sessionStorage.getItem("admin_unlocked");
+    if (savedAuth === "true") {
+      setIsAuthenticated(true);
+    }
   }, []);
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      loadNovels();
+    }
+  }, [isAuthenticated]);
+
+  function handleLogin(e: React.FormEvent) {
+    e.preventDefault();
+    const correctPassword = process.env.NEXT_PUBLIC_ADMIN_PASSWORD;
+    if (passwordInput === correctPassword) {
+      setIsAuthenticated(true);
+      sessionStorage.setItem("admin_unlocked", "true");
+      setAuthError("");
+    } else {
+      setAuthError("തെറ്റായ പാസ്‌വേഡ് ആണ് നൽകിയത്. വീണ്ടും ശ്രമിക്കുക.");
+    }
+  }
 
   async function loadNovels() {
     const { data } = await supabase.from("novels").select("*");
@@ -56,9 +81,52 @@ export default function AdminPage() {
     }
   }
 
+  if (!isAuthenticated) {
+    return (
+      <div className="max-w-md mx-auto mt-12 bg-zinc-900 border border-zinc-800 p-6 rounded-2xl space-y-4">
+        <h1 className="text-xl font-bold text-white text-center">🔒 Admin Login</h1>
+        <p className="text-zinc-400 text-sm text-center">
+          തുടരുന്നതിനായി അഡ്മിൻ പാസ്‌വേഡ് നൽകുക
+        </p>
+        {authError && (
+          <div className="p-3 bg-rose-950 border border-rose-600 rounded-lg text-xs text-rose-200 text-center">
+            {authError}
+          </div>
+        )}
+        <form onSubmit={handleLogin} className="space-y-4">
+          <input
+            type="password"
+            placeholder="Enter Admin Password"
+            value={passwordInput}
+            onChange={(e) => setPasswordInput(e.target.value)}
+            required
+            className="w-full p-3 bg-zinc-950 border border-zinc-800 rounded-lg text-white"
+          />
+          <button
+            type="submit"
+            className="w-full py-3 bg-rose-600 hover:bg-rose-700 rounded-lg font-semibold text-white"
+          >
+            Unlock Dashboard
+          </button>
+        </form>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-8">
-      <h1 className="text-2xl font-bold text-white">Author Dashboard</h1>
+      <div className="flex justify-between items-center">
+        <h1 className="text-2xl font-bold text-white">Author Dashboard</h1>
+        <button
+          onClick={() => {
+            sessionStorage.removeItem("admin_unlocked");
+            setIsAuthenticated(false);
+          }}
+          className="text-xs px-3 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-lg"
+        >
+          Lock / Logout
+        </button>
+      </div>
       {status && <div className="p-3 bg-rose-950 border border-rose-600 rounded-lg text-sm text-rose-200">{status}</div>}
 
       <form onSubmit={createNovel} className="bg-zinc-900 border border-zinc-800 p-5 rounded-xl space-y-4">

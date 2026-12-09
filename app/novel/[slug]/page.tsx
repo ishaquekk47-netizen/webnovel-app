@@ -1,125 +1,83 @@
-"use client";
-import { useEffect, useState } from "react";
+import Link from "next/link";
 import { supabase } from "@/lib/supabase";
+import { notFound } from "next/navigation";
 
-export default function NovelPage({ params }: { params: { slug: string } }) {
-  const [novel, setNovel] = useState<any>(null);
-  const [chapters, setChapters] = useState<any[]>([]);
-  const [activeChapter, setActiveChapter] = useState<any>(null);
-  const [isLocked, setIsLocked] = useState(false);
+export const revalidate = 0;
 
-  useEffect(() => {
-    async function loadNovel() {
-      const { data: novelData } = await supabase
-        .from("novels")
-        .select("*")
-        .eq("slug", params.slug)
-        .single();
+export default async function NovelPage({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}) {
+  const { slug } = await params;
 
-      if (novelData) {
-        setNovel(novelData);
-        const { data: chData } = await supabase
-          .from("chapters")
-          .select("id, chapter_number, title")
-          .eq("novel_id", novelData.id)
-          .order("chapter_number", { ascending: true });
-        if (chData) setChapters(chData);
-      }
-    }
-    loadNovel();
-  }, [params.slug]);
+  const { data: novel } = await supabase
+    .from("novels")
+    .select("*")
+    .eq("slug", slug)
+    .single();
 
-  async function readChapter(chNum: number) {
-    if (!novel) return;
-    if (chNum > novel.free_chapters_limit) {
-      setIsLocked(true);
-      setActiveChapter(null);
-      return;
-    }
-    setIsLocked(false);
-    const { data } = await supabase
-      .from("chapters")
-      .select("*")
-      .eq("novel_id", novel.id)
-      .eq("chapter_number", chNum)
-      .single();
-    if (data) setActiveChapter(data);
-  }
+  if (!novel) return notFound();
 
-  if (!novel) return <div className="text-zinc-400">Loading novel...</div>;
+  const { data: chapters } = await supabase
+    .from("chapters")
+    .select("*")
+    .eq("novel_id", novel.id)
+    .order("chapter_number", { ascending: true });
 
   return (
-    <div className="space-y-6">
-      <div className="bg-zinc-900 border border-zinc-800 p-6 rounded-2xl">
-        <span className="text-xs uppercase text-rose-400 font-semibold">{novel.genre}</span>
-        <h1 className="text-2xl font-bold text-white mt-1">{novel.title}</h1>
-        <p className="text-zinc-400 text-sm mt-3">{novel.description}</p>
-      </div>
+    <main className="min-h-screen bg-zinc-950 text-white">
+      <header className="border-b border-zinc-800 px-6 py-4 max-w-4xl mx-auto">
+        <Link href="/" className="text-purple-400 text-sm hover:underline">
+          ← Back to Novels
+        </Link>
+      </header>
 
-      {isLocked && (
-        <div className="bg-gradient-to-br from-rose-950 to-zinc-900 border border-rose-600 p-6 rounded-2xl text-center space-y-4">
-          <h2 className="text-xl font-bold text-white">🔒 Premium Chapter Locked</h2>
-          <p className="text-zinc-300 text-sm">
-            You have reached the end of the free chapters ({novel.free_chapters_limit} chapters). Unlock VIP access to read all chapters!
-          </p>
-          <button
-            onClick={() => alert("Payment Gateway (Stripe / Razorpay) will open here!")}
-            className="px-6 py-3 bg-rose-600 hover:bg-rose-700 text-white font-semibold rounded-xl"
-          >
-            Unlock Full Novel — $4.99/mo
-          </button>
+      <section className="max-w-4xl mx-auto px-6 py-8">
+        <div className="flex flex-col md:flex-row gap-6 items-start mb-10">
+          {novel.cover_url && (
+            <img
+              src={novel.cover_url}
+              alt={novel.title}
+              className="w-44 h-64 object-cover rounded-xl border border-zinc-800 shrink-0"
+            />
+          )}
+          <div>
+            <h1 className="text-3xl font-bold mb-3">{novel.title}</h1>
+            <p className="text-zinc-300 leading-relaxed">{novel.synopsis}</p>
+          </div>
         </div>
-      )}
 
-      {activeChapter && (
-        <div className="bg-zinc-900 border border-zinc-800 p-6 rounded-2xl space-y-4">
-          <div className="border-b border-zinc-800 pb-3">
-            <span className="text-xs text-rose-400">Chapter {activeChapter.chapter_number}</span>
-            <h2 className="text-xl font-bold text-white">{activeChapter.title}</h2>
-          </div>
-          <div className="text-zinc-300 leading-relaxed whitespace-pre-line text-base">
-            {activeChapter.content}
-          </div>
-          <div className="pt-4 flex justify-between">
-            <button
-              onClick={() => setActiveChapter(null)}
-              className="text-sm text-zinc-400 hover:text-white"
+        <h2 className="text-xl font-semibold mb-4 border-b border-zinc-800 pb-2">
+          Chapters ({chapters?.length || 0})
+        </h2>
+
+        <div className="space-y-3">
+          {chapters?.map((chapter) => (
+            <Link
+              key={chapter.id}
+              href={`/novel/${novel.slug}/${chapter.chapter_number}`}
+              className="flex justify-between items-center p-4 rounded-xl bg-zinc-900 border border-zinc-800 hover:border-purple-500/50 transition"
             >
-              ← Back to Chapters
-            </button>
-            <button
-              onClick={() => readChapter(activeChapter.chapter_number + 1)}
-              className="px-4 py-2 bg-rose-600 rounded-lg text-sm font-semibold"
-            >
-              Next Chapter →
-            </button>
-          </div>
-        </div>
-      )}
-
-      {!activeChapter && (
-        <div className="space-y-2">
-          <h3 className="text-lg font-semibold text-white">Chapters ({chapters.length})</h3>
-          {chapters.map((ch) => {
-            const locked = ch.chapter_number > novel.free_chapters_limit;
-            return (
-              <button
-                key={ch.id}
-                onClick={() => readChapter(ch.chapter_number)}
-                className="w-full text-left bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 p-4 rounded-xl flex justify-between items-center transition"
-              >
-                <span>
-                  <span className="text-zinc-500 mr-2">#{ch.chapter_number}</span>
-                  <span className="text-white font-medium">{ch.title}</span>
+              <div>
+                <span className="text-purple-400 font-medium mr-2">
+                  Ch. {chapter.chapter_number}
                 </span>
-                <span className={`text-xs px-2 py-1 rounded ${locked ? "bg-rose-950 text-rose-400" : "bg-emerald-950 text-emerald-400"}`}>
-                  {locked ? "🔒 VIP" : "FREE"}
+                <span>{chapter.title}</span>
+              </div>
+              {chapter.is_free ? (
+                <span className="text-xs px-2.5 py-1 rounded-full bg-emerald-950 text-emerald-400 border border-emerald-800">
+                  Free
                 </span>
-              </button>
-            );
-          })}
+              ) : (
+                <span className="text-xs px-2.5 py-1 rounded-full bg-amber-950 text-amber-400 border border-amber-800">
+                  Locked
+                </span>
+              )}
+            </Link>
+          ))}
         </div>
-      )}
-    </div>
+      </section>
+    </main>
   );
 }
